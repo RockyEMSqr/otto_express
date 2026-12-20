@@ -22,6 +22,7 @@ async function run() {
 
     const registered: Array<{ method: string, route: any }> = [];
     const app: any = {
+        otto_config: { cwd: process.cwd() },
         get(route) {
             registered.push({ method: 'get', route });
         },

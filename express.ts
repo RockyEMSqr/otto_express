@@ -23,6 +23,26 @@ interface facile_express_config {
 	bodyParserJSONOptions?: OptionsJson,
 	bodyParserUrlEncodedOptions?: OptionsUrlencoded
 }
+/**
+ * Resolve the optional integration only when SQLite is selected.
+ * Keep initialization/native binding errors intact rather than misreporting them
+ * as a missing optional package.
+ */
+function createSQLiteSessionStore(session: any, cwd?: string) {
+	let modulePath: string;
+	try {
+		modulePath = require.resolve('connect-sqlite3');
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') throw error;
+		throw new Error(
+			'SQLite session storage (useSQliteFileStore) requires the optional integration connect-sqlite3. ' +
+			'Install it in your application with npm install connect-sqlite3@^0.9.15.'
+		);
+	}
+	const SQLiteStore = require(modulePath)(session);
+	return new SQLiteStore({ dir: cwd, db: 'sessions.db' });
+}
+
 function createApp(pathToConfig?: string): facile_express_app;
 function createApp(config?: facile_express_config): facile_express_app;
 function createApp(configOrPath?: facile_express_config | string): facile_express_app {
@@ -104,10 +124,6 @@ function createApp(configOrPath?: facile_express_config | string): facile_expres
 			let store = config.useThisSessionStore(session);
 			sessionStore = new store(config.sessionStoreOptions); //db:':memory:'
 		} else {
-			if (config.useSQliteFileStore) {
-				var FileStore = require('connect-sqlite3')(session);
-				sessionStore = new FileStore({ dir: config.cwd, db: 'sessions.db' })
-			}
 			if (config.useSessionFileStore) {
 
 				var FileStore = require('session-file-store')(session);
@@ -124,6 +140,8 @@ function createApp(configOrPath?: facile_express_config | string): facile_expres
 					}
 				});
 
+			} else if (config.useSQliteFileStore) {
+				sessionStore = createSQLiteSessionStore(session, config.cwd);
 			}
 
 		}
